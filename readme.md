@@ -85,7 +85,7 @@ g-confeite/
 
 1. **Clone o repositório:**
    ```bash
-   git clone [INSIRA_AQUI_A_URL_DO_REPOSITORIO]
+   git clone [https://github.com/RonaldChaves/g-confeite]
    cd g-confeite
    ```
 
