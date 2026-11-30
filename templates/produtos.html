@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Formulário de Nova Ficha Técnica (RF02 / RF03) -->
+    <section class="lg:col-span-5 bg-white p-5 rounded-xl shadow-sm border border-stone-200 h-fit">
+        <h2 class="text-lg font-bold text-amber-950 mb-4">Nova Ficha Técnica (Produto)</h2>
+
+        <form action="{{ url_for('salvar_produto') }}" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-stone-700 mb-1">Nome do Produto</label>
+                <input type="text" name="nome" required placeholder="Ex: Bolo de Cenoura Caseiro"
+                       class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-stone-700 mb-1">Categoria</label>
+                    <select name="categoria"
+                            class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+                        <option value="Bolo">Bolo</option>
+                        <option value="Pão">Pão</option>
+                        <option value="Biscoito">Biscoito</option>
+                        <option value="Artesanato">Artesanato</option>
+                        <option value="Outro">Outro</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-stone-700 mb-1">Rendimento (un)</label>
+                    <input type="number" name="rendimento" min="1" value="1" required
+                           class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-stone-700 mb-1">Custos Extras / Gás (%)</label>
+                    <input type="text" name="percentual_custos_indiretos" value="15"
+                           class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-stone-700 mb-1">Preço de Venda (R$)</label>
+                    <input type="text" name="preco_venda" value="30,00"
+                           class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+                </div>
+            </div>
+
+            <!-- Lista Dinâmica de Insumos da Receita -->
+            <div class="border-t border-stone-200 pt-3">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-sm font-semibold text-stone-700">Ingredientes / Materiais usados</label>
+                    <button type="button" onclick="adicionarLinhaInsumo()"
+                            class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold px-2.5 py-1 rounded-md">
+                        + Adicionar item
+                    </button>
+                </div>
+
+                <div id="lista-itens-ficha" class="space-y-2">
+                    <div class="flex gap-2 items-center item-ficha-row">
+                        <select name="insumo_id[]" required
+                                class="flex-1 px-2 py-2 text-sm border border-stone-300 rounded-lg">
+                            {% for ins in insumos %}
+                                <option value="{{ ins.id }}">{{ ins.nome }} ({{ ins.unidade_base() }})</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" name="quantidade_usada[]" required placeholder="Qtd (g/ml/un)"
+                               class="w-28 px-2 py-2 text-sm border border-stone-300 rounded-lg">
+                        <button type="button" onclick="removerLinhaInsumo(this)"
+                                class="text-rose-500 hover:text-rose-700 font-bold px-2">✕</button>
+                    </div>
+                </div>
+                <p class="text-[11px] text-stone-400 mt-1">Informe a quantidade na unidade base (g, ml ou un).</p>
+            </div>
+
+            <button type="submit"
+                    class="w-full bg-amber-800 hover:bg-amber-900 text-white font-semibold py-2.5 px-4 rounded-lg transition">
+                Salvar Ficha Técnica
+            </button>
+        </form>
+    </section>
+
+    <!-- Cards de Produtos e Custos Calculados Automaticamente -->
+    <section class="lg:col-span-7 space-y-4">
+        <h2 class="text-lg font-bold text-amber-950">Produtos e Custos Atualizados</h2>
+
+        {% if produtos %}
+            {% for p in produtos %}
+                {% set custo_unit = p.calcular_custo_unitario() %}
+                {% set lucro_unit = p.calcular_lucro_unitario() %}
+                {% set margem = p.calcular_margem_lucro_percentual() %}
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-stone-200">
+                    <div class="flex items-start justify-between gap-3 border-b border-stone-100 pb-3 mb-3">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">{{ p.categoria }}</span>
+                            <h3 class="text-base font-bold text-stone-900">{{ p.nome }}</h3>
+                            <p class="text-xs text-stone-500">
+                                Rendimento: {{ p.rendimento }} un | Custos extras: {{ "%g"|format(p.percentual_custos_indiretos) }}%
+                            </p>
+                        </div>
+                        <form action="{{ url_for('excluir_produto', produto_id=p.id) }}" method="POST"
+                              onsubmit="return confirmarExclusao('{{ p.nome }}')">
+                            <button type="submit" class="text-xs text-rose-600 hover:underline font-medium">Excluir</button>
+                        </form>
+                    </div>
+
+                    <!-- Ingredientes -->
+                    <div class="mb-4">
+                        <p class="text-xs font-semibold text-stone-500 mb-1">Composição:</p>
+                        <ul class="text-xs text-stone-700 space-y-1">
+                            {% for item in p.itens %}
+                                <li class="flex justify-between">
+                                    <span>• {{ item.insumo.nome }} ({{ "%g"|format(item.quantidade_usada) }} {{ item.insumo.unidade_base() }})</span>
+                                    <span class="text-stone-500">{{ item.calcular_custo_item()|brl }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <!-- Resumo Financeiro -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-stone-50 p-3 rounded-lg border border-stone-100 text-xs">
+                        <div>
+                            <span class="text-stone-500 block">Custo Total</span>
+                            <strong class="text-stone-800 text-sm">{{ p.calcular_custo_total()|brl }}</strong>
+                        </div>
+                        <div>
+                            <span class="text-stone-500 block">Custo Unitário</span>
+                            <strong class="text-stone-800 text-sm">{{ custo_unit|brl }}</strong>
+                        </div>
+                        <div>
+                            <span class="text-stone-500 block">Preço de Venda</span>
+                            <strong class="text-amber-900 text-sm">{{ p.preco_venda|brl }}</strong>
+                        </div>
+                        <div>
+                            <span class="text-stone-500 block">Lucro / Margem</span>
+                            <strong class="text-sm {{ 'text-emerald-700' if lucro_unit > 0 else 'text-rose-600' }}">
+                                {{ lucro_unit|brl }} ({{ "%.1f"|format(margem) }}%)
+                            </strong>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="bg-white p-8 rounded-xl border border-stone-200 text-center text-sm text-stone-500">
+                Nenhuma ficha técnica cadastrada ainda.
+            </div>
+        {% endif %}
+    </section>
+
+</div>
+{% endblock %}
