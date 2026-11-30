@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+    <!-- Formulário de Cadastro / Edição (RF01) -->
+    <section class="bg-white p-5 rounded-xl shadow-sm border border-stone-200 h-fit">
+        <h2 class="text-lg font-bold text-amber-950 mb-4">
+            {{ "Editar Insumo" if insumo_edicao else "Cadastrar Novo Insumo" }}
+        </h2>
+
+        <form action="{{ url_for('salvar_insumo') }}" method="POST" class="space-y-4">
+            {% if insumo_edicao %}
+                <input type="hidden" name="insumo_id" value="{{ insumo_edicao.id }}">
+            {% endif %}
+
+            <div>
+                <label class="block text-sm font-medium text-stone-700 mb-1">Nome do Insumo</label>
+                <input type="text" name="nome" required
+                       value="{{ insumo_edicao.nome if insumo_edicao else '' }}"
+                       placeholder="Ex: Farinha de Trigo"
+                       class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-stone-700 mb-1">Unidade de Compra</label>
+                    <select id="unidade_compra" name="unidade_compra"
+                            class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+                        {% set u_atual = insumo_edicao.unidade_compra if insumo_edicao else 'kg' %}
+                        <option value="kg" {{ 'selected' if u_atual == 'kg' }}>Quilo (kg)</option>
+                        <option value="g" {{ 'selected' if u_atual == 'g' }}>Grama (g)</option>
+                        <option value="L" {{ 'selected' if u_atual == 'L' }}>Litro (L)</option>
+                        <option value="ml" {{ 'selected' if u_atual == 'ml' }}>Mililitro (ml)</option>
+                        <option value="un" {{ 'selected' if u_atual == 'un' }}>Unidade (un)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-stone-700 mb-1">Qtd. Embalagem</label>
+                    <input type="text" id="quantidade_embalagem" name="quantidade_embalagem" required
+                           value="{{ insumo_edicao.quantidade_embalagem if insumo_edicao else '' }}"
+                           placeholder="Ex: 1"
+                           class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-stone-700 mb-1">Preço Pago (R$)</label>
+                <input type="text" id="preco_pago" name="preco_pago" required
+                       value="{{ ('%.2f'|format(insumo_edicao.preco_pago)).replace('.', ',') if insumo_edicao else '' }}"
+                       placeholder="Ex: 6,50"
+                       class="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600">
+            </div>
+
+            <!-- Prévia automática calculada via JS -->
+            <div id="previa-custo-insumo" class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 hidden">
+                Custo calculado: <strong id="previa-custo-texto"></strong>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+                <button type="submit"
+                        class="flex-1 bg-amber-800 hover:bg-amber-900 text-white font-semibold py-2 px-4 rounded-lg transition">
+                    {{ "Atualizar Preço" if insumo_edicao else "Salvar Insumo" }}
+                </button>
+                {% if insumo_edicao %}
+                    <a href="{{ url_for('pagina_insumos') }}"
+                       class="px-4 py-2 bg-stone-200 hover:bg-stone-300 text-stone-700 rounded-lg text-sm font-medium flex items-center">
+                        Cancelar
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+    </section>
+
+    <!-- Listagem de Insumos -->
+    <section class="md:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-stone-200">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold text-amber-950">Meus Insumos Cadastrados</h2>
+            <span class="text-xs bg-stone-100 text-stone-600 px-2.5 py-1 rounded-full font-medium">
+                {{ insumos|length }} cadastrados
+            </span>
+        </div>
+
+        {% if insumos %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-stone-200 text-stone-500 text-xs uppercase">
+                            <th class="py-2 pr-3">Insumo</th>
+                            <th class="py-2 px-3">Embalagem</th>
+                            <th class="py-2 px-3">Preço Pago</th>
+                            <th class="py-2 px-3">Custo Base</th>
+                            <th class="py-2 pl-3 text-right">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                        {% for insumo in insumos %}
+                            <tr class="hover:bg-stone-50">
+                                <td class="py-3 pr-3 font-medium text-stone-800">{{ insumo.nome }}</td>
+                                <td class="py-3 px-3 text-stone-600">
+                                    {{ "%g"|format(insumo.quantidade_embalagem) }} {{ insumo.unidade_compra }}
+                                </td>
+                                <td class="py-3 px-3 font-medium">{{ insumo.preco_pago|brl }}</td>
+                                <td class="py-3 px-3 text-xs text-stone-500">
+                                    R$ {{ "%.4f"|format(insumo.calcular_custo_base_unitario()).replace('.', ',') }} / {{ insumo.unidade_base() }}
+                                </td>
+                                <td class="py-3 pl-3 text-right whitespace-nowrap">
+                                    <a href="{{ url_for('pagina_insumos', editar=insumo.id) }}"
+                                       class="text-amber-700 hover:text-amber-900 font-medium mr-3">
+                                        Editar
+                                    </a>
+                                    <form action="{{ url_for('excluir_insumo', insumo_id=insumo.id) }}" method="POST"
+                                          class="inline" onsubmit="return confirmarExclusao('{{ insumo.nome }}')">
+                                        <button type="submit" class="text-rose-600 hover:text-rose-800 font-medium">
+                                            Excluir
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="text-sm text-stone-500 py-6 text-center">Nenhum insumo cadastrado ainda.</p>
+        {% endif %}
+    </section>
+
+</div>
+{% endblock %}
